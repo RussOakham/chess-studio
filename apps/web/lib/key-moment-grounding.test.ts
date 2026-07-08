@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  engineLinesToGrounding,
+  findKeyMomentCoachingForMove,
+  gatherKeyMomentEngineLines,
   keyMomentToReplayIndex,
   parseKeyMomentTemplate,
   resolveKeyMomentStaticGrounding,
-  gatherKeyMomentEngineLines,
-  engineLinesToGrounding,
 } from "./key-moment-grounding";
 
 describe("parseKeyMomentTemplate", () => {
@@ -43,12 +44,33 @@ describe("keyMomentToReplayIndex", () => {
     },
   ];
 
-  it("maps Move N to moves index", () => {
-    expect(keyMomentToReplayIndex("Move 2: e5 was a mistake.", moves)).toBe(1);
+  it("maps Move N to mid-review ?move= replay index", () => {
+    expect(keyMomentToReplayIndex("Move 2: e5 was a mistake.", moves)).toBe(2);
   });
 
   it("returns null when move missing", () => {
     expect(keyMomentToReplayIndex("Move 9: x.", moves)).toBeNull();
+  });
+});
+
+describe("findKeyMomentCoachingForMove", () => {
+  it("returns coaching for matching moveNumber", () => {
+    const found = findKeyMomentCoachingForMove({
+      moveNumber: 2,
+      keyMoments: [
+        "Move 1: e4 was inaccurate.",
+        "Move 2: e5 was a blunder; best was d5.",
+      ],
+      coachings: [
+        { why: "early slip", alternatives: [] },
+        {
+          why: "hung the centre",
+          alternatives: [{ moveSan: "d5", purpose: "Opens the centre." }],
+        },
+      ],
+    });
+    expect(found?.coaching.why).toBe("hung the centre");
+    expect(found?.index).toBe(1);
   });
 });
 

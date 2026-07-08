@@ -145,67 +145,66 @@ export function ReviewKeyMoments({
         <ul className="space-y-3">
           {keyMoments.map((template, index) => {
             const coaching = hasCoachings ? coachings[index] : undefined;
-            const { severity } = parseKeyMomentTemplate(template);
-            const label = severityLabel(severity);
+            const parsed = parseKeyMomentTemplate(template);
+            const label = severityLabel(parsed.severity);
             const replayIndex = keyMomentToReplayIndex(template, moves);
+            const move =
+              parsed.moveNumber === null
+                ? undefined
+                : moves.find((row) => row.moveNumber === parsed.moveNumber);
             const canSeek = replayIndex !== null;
+            let title = template;
+            if (move !== undefined) {
+              title = reviewCopy.midReview.moveLine(
+                move.moveNumber,
+                move.moveSan
+              );
+            } else if (parsed.moveNumber !== null) {
+              title = reviewCopy.keyMoments.moveHeading(parsed.moveNumber);
+            }
 
             return (
               <li
                 key={`km-${String(index)}-${template.slice(0, 24)}`}
                 className="rounded-md border border-border/60 bg-muted/30 p-3"
               >
-                <button
-                  type="button"
-                  className="w-full text-left disabled:cursor-default"
-                  disabled={!canSeek}
-                  onClick={() => {
-                    if (replayIndex !== null) {
-                      onSeekMoment(replayIndex);
-                    }
-                  }}
-                >
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    {label !== null ? (
-                      <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                        {label}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      {label !== null ? (
+                        <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                          {label}
+                        </span>
+                      ) : null}
+                      <span className="text-sm font-semibold text-foreground">
+                        {title}
                       </span>
-                    ) : null}
-                    <span className="text-sm font-medium text-foreground">
-                      {template}
-                    </span>
-                  </div>
-                </button>
-                {coaching !== undefined ? (
-                  <div className="mt-2 space-y-2 border-t border-border/40 pt-2 text-sm">
-                    <p className="text-foreground">
-                      <span className="font-medium">
-                        {reviewCopy.keyMoments.whyLabel}:{" "}
-                      </span>
-                      {coaching.why}
-                    </p>
-                    {coaching.alternatives.length > 0 ? (
-                      <div>
-                        <p className="font-medium text-foreground">
-                          {reviewCopy.keyMoments.alternativesLabel}
-                        </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
-                          {coaching.alternatives.map((alt) => (
-                            <li
-                              key={`${alt.moveSan}-${alt.purpose.slice(0, 20)}`}
-                            >
-                              <span className="font-medium text-foreground">
-                                {alt.moveSan}
-                              </span>
-                              {" — "}
-                              {alt.purpose}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{template}</p>
+                    {coaching !== undefined ? (
+                      <p className="line-clamp-2 pt-1 text-sm text-foreground">
+                        <span className="font-medium">
+                          {reviewCopy.keyMoments.whyLabel}:{" "}
+                        </span>
+                        {coaching.why}
+                      </p>
                     ) : null}
                   </div>
-                ) : null}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="shrink-0"
+                    disabled={!canSeek}
+                    onClick={() => {
+                      if (replayIndex !== null) {
+                        onSeekMoment(replayIndex);
+                      }
+                    }}
+                  >
+                    {reviewCopy.keyMoments.reviewOnBoard}
+                  </Button>
+                </div>
               </li>
             );
           })}

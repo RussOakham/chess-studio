@@ -53,7 +53,7 @@ export const review = {
   keyMoments: {
     title: "Key moments",
     description:
-      "Critical mistakes from engine analysis. Coaching notes explain why, what else worked, and the idea behind those options.",
+      "Critical mistakes from engine analysis. Open a moment on the board to read coaching notes with the position.",
     generate: "Generate coaching notes",
     regenerate: "Regenerate coaching notes",
     generating: "Generating coaching notes…",
@@ -64,6 +64,9 @@ export const review = {
     errorGeneric: "Could not generate coaching notes. Try again.",
     whyLabel: "Why",
     alternativesLabel: "Other options",
+    reviewOnBoard: "Review on board",
+    moveHeading: (moveNumber: number) => `Move ${String(moveNumber)}`,
+    coachingTitle: "AI coaching",
   },
   midReview: {
     sidebarTitle: "Game Review",

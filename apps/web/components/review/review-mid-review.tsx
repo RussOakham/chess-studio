@@ -16,6 +16,7 @@ import {
 } from "@/components/game/game-layout";
 import { MoveHistoryCard } from "@/components/game/move-history-card";
 import { PlayerStrip } from "@/components/game/player-strip";
+import { ReviewMoveCoachingCard } from "@/components/review/review-move-coaching-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Doc } from "@/convex/_generated/dataModel";
@@ -25,6 +26,7 @@ import { game as gameCopy, review as reviewCopy } from "@/lib/copy";
 import { useBoardContainerSize } from "@/lib/hooks/use-board-container-size";
 import { useEvaluationForFen } from "@/lib/hooks/use-evaluation-for-fen";
 import { useReplay } from "@/lib/hooks/use-replay";
+import { findKeyMomentCoachingForMove } from "@/lib/key-moment-grounding";
 import {
   buildReviewBoardArrows,
   uciToFromTo,
@@ -66,6 +68,10 @@ export interface ReviewMidReviewProps {
     summary: string;
     evaluations?: number[];
     keyMoments?: string[];
+    keyMomentCoachings?: {
+      why: string;
+      alternatives: { moveSan: string; purpose: string }[];
+    }[];
     moveAnnotations?: MoveAnnotation[];
   };
 }
@@ -281,6 +287,15 @@ export function ReviewMidReview({
   const showEvalBar =
     isStockfishReady || storedBarEval !== null || liveBarEval !== null;
 
+  const moveCoaching =
+    currentMove === null
+      ? null
+      : findKeyMomentCoachingForMove({
+          moveNumber: currentMove.moveNumber,
+          keyMoments: review.keyMoments,
+          coachings: review.keyMomentCoachings,
+        });
+
   return (
     <GameLayoutRoot gameSurface>
       <GameLayoutMain variant="dense">
@@ -411,6 +426,13 @@ export function ReviewMidReview({
               )}
             </CardContent>
           </Card>
+          {moveCoaching !== null && currentMove !== null ? (
+            <ReviewMoveCoachingCard
+              moveNumber={currentMove.moveNumber}
+              moveSan={currentMove.moveSan}
+              coaching={moveCoaching.coaching}
+            />
+          ) : null}
           <EngineLinesPanel
             fen={viewingFen}
             isStockfishReady={isStockfishReady && isAnalysisEngineReady}

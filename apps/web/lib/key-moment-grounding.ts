@@ -48,8 +48,9 @@ function parseKeyMomentTemplate(template: string): ParsedKeyMoment {
 }
 
 /**
- * Replay index for mid-review: `moveNumber` is 1-based half-move index in this app.
- * Returns 0-based index into `moves`, or null if unknown.
+ * URL / mid-review `?move=` value after the key-moment ply.
+ * In this app `moveNumber` is a 1-based half-move index and matches `replayIndex`
+ * after that ply (`currentMoveIndex = replayIndex - 1`).
  */
 function keyMomentToReplayIndex(
   template: string,
@@ -59,8 +60,48 @@ function keyMomentToReplayIndex(
   if (moveNumber === null) {
     return null;
   }
-  const index = moves.findIndex((move) => move.moveNumber === moveNumber);
-  return index !== -1 ? index : null;
+  const exists = moves.some((move) => move.moveNumber === moveNumber);
+  return exists ? moveNumber : null;
+}
+
+interface KeyMomentCoachingLike {
+  why: string;
+  alternatives: { moveSan: string; purpose: string }[];
+}
+
+/**
+ * Find stored coaching for the ply currently shown in mid-review (`currentMove.moveNumber`).
+ */
+function findKeyMomentCoachingForMove(args: {
+  moveNumber: number;
+  keyMoments?: string[];
+  coachings?: KeyMomentCoachingLike[];
+}): {
+  template: string;
+  coaching: KeyMomentCoachingLike;
+  index: number;
+} | null {
+  const keyMoments = args.keyMoments ?? [];
+  const coachings = args.coachings ?? [];
+  if (keyMoments.length === 0 || coachings.length !== keyMoments.length) {
+    return null;
+  }
+  for (let index = 0; index < keyMoments.length; index++) {
+    const template = keyMoments[index];
+    if (template === undefined) {
+      continue;
+    }
+    const parsed = parseKeyMomentTemplate(template);
+    if (parsed.moveNumber !== args.moveNumber) {
+      continue;
+    }
+    const coaching = coachings[index];
+    if (coaching === undefined) {
+      return null;
+    }
+    return { template, coaching, index };
+  }
+  return null;
 }
 
 function uciFirstMoveToSan(fen: string, movesUci: string[]): string | null {
@@ -266,10 +307,12 @@ async function gatherKeyMomentEngineLines(args: {
 
 export {
   engineLinesToGrounding,
+  findKeyMomentCoachingForMove,
   gatherKeyMomentEngineLines,
   keyMomentToReplayIndex,
   parseKeyMomentTemplate,
   resolveKeyMomentStaticGrounding,
   type GroundedEngineLine,
+  type KeyMomentCoachingLike,
   type MomentGroundingRow,
 };
