@@ -35,6 +35,8 @@ It is a planning note, not a committed roadmap. Implementation details may chang
 
 ### 1. Richer commentary for `keyMoments`
 
+**Status:** Partially shipped — review overview lists engine `keyMoments`; on-demand **structured coaching** (why / MultiPV alternatives / purpose) persists as `keyMomentCoachings` when Gateway is configured. See `docs/plans/2026-07-08-001-feat-richer-ai-key-moments-plan.md`.
+
 **Idea:** Keep Stockfish (and existing classification) as the **source of truth**. Optionally add an **AI pass** that expands each key moment into a short teaching paragraph.
 
 **Suggested inputs to the model (structured):** FEN before/after (or SAN chain), played move, best move from engine, eval before/after, classification (blunder / mistake / inaccuracy).

@@ -50,6 +50,21 @@ export const review = {
     alreadyCurrent: "You already have an AI summary.",
     errorGeneric: "Could not generate summary. Try again.",
   },
+  keyMoments: {
+    title: "Key moments",
+    description:
+      "Critical mistakes from engine analysis. Coaching notes explain why, what else worked, and the idea behind those options.",
+    generate: "Generate coaching notes",
+    regenerate: "Regenerate coaching notes",
+    generating: "Generating coaching notes…",
+    gathering: (completed: number, total: number) =>
+      `Gathering engine lines… ${String(completed)}/${String(total)}`,
+    waitingEngine: "Waiting for the analysis engine before coaching…",
+    alreadyCurrent: "You already have coaching notes for these moments.",
+    errorGeneric: "Could not generate coaching notes. Try again.",
+    whyLabel: "Why",
+    alternativesLabel: "Other options",
+  },
   midReview: {
     sidebarTitle: "Game Review",
     backToOverview: "Back to overview",

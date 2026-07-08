@@ -87,6 +87,33 @@ export default defineSchema({
     aiSummaryGenerationStartedAt: v.optional(v.number()),
     /** Opaque token issued with the lock; release/patch must match to avoid stale writers. */
     aiSummaryGenerationClaim: v.optional(v.string()),
+    /**
+     * Structured LLM coaching per key moment (index-aligned with `keyMoments`).
+     * Cleared when engine analysis replaces `keyMoments`.
+     */
+    keyMomentCoachings: v.optional(
+      v.array(
+        v.object({
+          why: v.string(),
+          alternatives: v.array(
+            v.object({
+              moveSan: v.string(),
+              purpose: v.string(),
+            })
+          ),
+        })
+      )
+    ),
+    keyMomentCoachingsMeta: v.optional(
+      v.object({
+        model: v.string(),
+        generatedAt: v.number(),
+        promptVersion: v.optional(v.number()),
+      })
+    ),
+    /** Set while `ai_key_moments.generate` is running. */
+    keyMomentCoachingsGenerationStartedAt: v.optional(v.number()),
+    keyMomentCoachingsGenerationClaim: v.optional(v.string()),
     createdAt: v.number(),
   }).index("by_gameId", ["gameId"]),
 
