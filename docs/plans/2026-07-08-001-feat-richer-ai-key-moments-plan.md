@@ -17,7 +17,7 @@ Surface engine key moments on the review overview, then add an on-demand flow th
 
 Engine analysis already persists templated `keyMoments` strings (blunder / mistake / inaccuracy with “best was …”), but the review UI barely shows them and there is no teaching narrative beyond the optional full-game `aiSummary`. Players need a scannable list plus short coach feedback that answers three questions per moment:
 
-1. **Why** this was a key moment (e. further blunder / mistake / inaccuracy with a clear explanation)
+1. **Why** this was a key moment (e.g. a blunder, mistake, or inaccuracy with a clear explanation)
 2. **Other options** the engine preferred at that position (not invented lines)
 3. **Context / purpose** of those options (e.g. opening the centre, attacking the queen, forking queen and knight, leaving the queen undefended)
 
