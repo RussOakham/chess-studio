@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  assertKeyMomentGroundingMatchesMoves,
   engineLinesToGrounding,
   findKeyMomentCoachingForMove,
   gatherKeyMomentEngineLines,
+  isLegalSanFromFen,
   keyMomentToReplayIndex,
   parseKeyMomentTemplate,
   resolveKeyMomentStaticGrounding,
@@ -127,8 +129,118 @@ describe("gatherKeyMomentEngineLines", () => {
       depth: 12,
       multipv: 3,
     });
-    expect(rows[0]?.skippedAlternatives).toBeTruthy();
+    expect(rows[0]?.skippedAlternatives).toBe(true);
     expect(rows[0]?.engineLines).toStrictEqual([]);
+  });
+});
+
+describe("assertKeyMomentGroundingMatchesMoves", () => {
+  const startFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  const moves = [
+    {
+      moveNumber: 1,
+      moveSan: "e4",
+      fenBefore: startFen,
+    },
+  ];
+
+  it("accepts fenBefore and playedSan that match owned moves", () => {
+    expect(() => {
+      assertKeyMomentGroundingMatchesMoves(
+        [
+          {
+            template: "Move 1: e4 was a mistake.",
+            fenBefore: startFen,
+            playedSan: "e4",
+            engineLines: [{ moveSan: "d4" }],
+          },
+        ],
+        moves
+      );
+    }).not.toThrow();
+  });
+
+  it("rejects mismatched fenBefore", () => {
+    expect(() => {
+      assertKeyMomentGroundingMatchesMoves(
+        [
+          {
+            template: "Move 1: e4 was a mistake.",
+            fenBefore: "8/8/8/8/8/8/8/8 w - - 0 1",
+            playedSan: "e4",
+            engineLines: [],
+          },
+        ],
+        moves
+      );
+    }).toThrow(/FEN does not match/);
+  });
+
+  it("rejects illegal bestMoveSan", () => {
+    expect(() => {
+      assertKeyMomentGroundingMatchesMoves(
+        [
+          {
+            template: "Move 1: e4 was a mistake.",
+            fenBefore: startFen,
+            playedSan: "e4",
+            bestMoveSan: "e5",
+            engineLines: [],
+          },
+        ],
+        moves
+      );
+    }).toThrow(/bestMoveSan/);
+  });
+
+  it("rejects illegal engine line SAN from fenBefore", () => {
+    expect(() => {
+      assertKeyMomentGroundingMatchesMoves(
+        [
+          {
+            template: "Move 1: e4 was a mistake.",
+            fenBefore: startFen,
+            playedSan: "e4",
+            engineLines: [{ moveSan: "e5" }],
+          },
+        ],
+        moves
+      );
+    }).toThrow(/not legal/);
+  });
+
+  it("rejects engine lines without fenBefore", () => {
+    expect(() => {
+      assertKeyMomentGroundingMatchesMoves(
+        [
+          {
+            template: "critical error elsewhere",
+            engineLines: [{ moveSan: "e4" }],
+          },
+        ],
+        moves
+      );
+    }).toThrow(/require a position/);
+  });
+});
+
+describe("isLegalSanFromFen", () => {
+  it("accepts e4 from the start position", () => {
+    expect(
+      isLegalSanFromFen(
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "e4"
+      )
+    ).toBe(true);
+  });
+
+  it("rejects e5 for white to move from start", () => {
+    expect(
+      isLegalSanFromFen(
+        "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "e5"
+      )
+    ).toBe(false);
   });
 });
 

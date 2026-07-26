@@ -1,11 +1,12 @@
 import { uciPvToSanPrefix } from "@/lib/engine-lines-display";
+import {
+  assertKeyMomentGroundingMatchesMoves,
+  isLegalSanFromFen,
+  parseKeyMomentTemplate,
+  type KeyMomentSeverity,
+} from "@/lib/key-moment-grounding-validate";
 import type { EngineLine } from "@repo/chess";
 import { Chess } from "chess.js";
-
-/** Match analysis templates like `Move 12: e5 was a blunder; best was d5.` */
-const MOVE_NUMBER_RE = /^Move\s+(\d+)\s*:/i;
-
-type KeyMomentSeverity = "blunder" | "mistake" | "inaccuracy";
 
 interface MoveLike {
   moveNumber: number;
@@ -17,34 +18,6 @@ interface AnnotationLike {
   moveNumber: number;
   type: string;
   bestMoveSan?: string;
-}
-
-interface ParsedKeyMoment {
-  moveNumber: number | null;
-  severity: KeyMomentSeverity | null;
-}
-
-/**
- * Parse half-move number and severity keywords from a templated key-moment string.
- */
-function parseKeyMomentTemplate(template: string): ParsedKeyMoment {
-  const moveMatch = MOVE_NUMBER_RE.exec(template);
-  const moveNumber =
-    moveMatch?.[1] !== undefined ? Number.parseInt(moveMatch[1], 10) : null;
-  const lower = template.toLowerCase();
-  let severity: KeyMomentSeverity | null = null;
-  if (lower.includes("blunder")) {
-    severity = "blunder";
-  } else if (lower.includes("mistake")) {
-    severity = "mistake";
-  } else if (lower.includes("inaccura")) {
-    severity = "inaccuracy";
-  }
-  return {
-    moveNumber:
-      moveNumber !== null && Number.isFinite(moveNumber) ? moveNumber : null,
-    severity,
-  };
 }
 
 /**
@@ -105,7 +78,7 @@ function findKeyMomentCoachingForMove(args: {
 }
 
 function uciFirstMoveToSan(fen: string, movesUci: string[]): string | null {
-  const first = movesUci[0];
+  const [first] = movesUci;
   if (first === undefined || first.length < 4) {
     return null;
   }
@@ -306,9 +279,11 @@ async function gatherKeyMomentEngineLines(args: {
 }
 
 export {
+  assertKeyMomentGroundingMatchesMoves,
   engineLinesToGrounding,
   findKeyMomentCoachingForMove,
   gatherKeyMomentEngineLines,
+  isLegalSanFromFen,
   keyMomentToReplayIndex,
   parseKeyMomentTemplate,
   resolveKeyMomentStaticGrounding,

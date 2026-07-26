@@ -56,6 +56,20 @@ const KEY_MOMENT_MULTIPV_DEPTH = 12;
 /** Number of engine lines to gather per key-moment FEN. */
 const KEY_MOMENT_MULTIPV_COUNT = 3;
 
+/**
+ * True when a prior successful key-moment coaching generation is still within cooldown.
+ */
+function isKeyMomentCoachingOnCooldown(
+  generatedAt: number | undefined,
+  nowMs: number,
+  cooldownMs: number = AI_KEY_MOMENTS_COOLDOWN_MS
+): boolean {
+  if (generatedAt === undefined) {
+    return false;
+  }
+  return nowMs - generatedAt < cooldownMs;
+}
+
 export { GAME_SUMMARY_PROMPT_VERSION } from "./prompts/game-summary";
 export { KEY_MOMENT_COACHINGS_PROMPT_VERSION } from "./prompts/key-moment-coachings";
 
@@ -72,4 +86,5 @@ export {
   KEY_MOMENT_MULTIPV_DEPTH,
   getAiSummaryModelId,
   getKeyMomentsModelId,
+  isKeyMomentCoachingOnCooldown,
 };

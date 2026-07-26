@@ -10,6 +10,7 @@ import type { Doc } from "@/convex/_generated/dataModel";
 import {
   KEY_MOMENT_MULTIPV_COUNT,
   KEY_MOMENT_MULTIPV_DEPTH,
+  isKeyMomentCoachingOnCooldown,
 } from "@/lib/ai/config";
 import { review as reviewCopy } from "@/lib/copy";
 import { useGame } from "@/lib/hooks/use-game";
@@ -127,6 +128,18 @@ export function ReviewPageClient({
       }
       setCoachingError(null);
       setCoachingNotice(null);
+
+      if (
+        regenerate &&
+        isKeyMomentCoachingOnCooldown(
+          review.keyMomentCoachingsMeta?.generatedAt,
+          Date.now()
+        )
+      ) {
+        setCoachingError(reviewCopy.keyMoments.cooldownActive);
+        return;
+      }
+
       setCoachingPending(true);
       setCoachingGatherLabel(
         reviewCopy.keyMoments.gathering(0, keyMoments.length)
@@ -151,6 +164,10 @@ export function ReviewPageClient({
         });
         setCoachingGatherLabel(reviewCopy.keyMoments.generating);
 
+        const skippedCount = grounded.filter(
+          (row) => row.skippedAlternatives
+        ).length;
+
         const result = await generateKeyMomentCoachings({
           gameId: game._id,
           regenerate,
@@ -168,6 +185,13 @@ export function ReviewPageClient({
         });
         if (result.status === "unchanged") {
           setCoachingNotice(reviewCopy.keyMoments.alreadyCurrent);
+        } else if (skippedCount > 0) {
+          setCoachingNotice(
+            reviewCopy.keyMoments.partialAlternatives(
+              skippedCount,
+              grounded.length
+            )
+          );
         }
       } catch (error) {
         const message =

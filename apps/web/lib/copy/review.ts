@@ -61,6 +61,14 @@ export const review = {
       `Gathering engine lines… ${String(completed)}/${String(total)}`,
     waitingEngine: "Waiting for the analysis engine before coaching…",
     alreadyCurrent: "You already have coaching notes for these moments.",
+    cooldownActive:
+      "Coaching notes were generated recently. Try again in a few minutes.",
+    partialAlternatives: (skipped: number, total: number) =>
+      skipped === total
+        ? "Engine alternatives were unavailable for these moments; coaching covers why only."
+        : `Engine alternatives were unavailable for ${String(skipped)} of ${String(total)} moments; those notes cover why only.`,
+    noAlternatives:
+      "No engine alternatives for this moment (timeout or unavailable).",
     errorGeneric: "Could not generate coaching notes. Try again.",
     whyLabel: "Why",
     alternativesLabel: "Other options",

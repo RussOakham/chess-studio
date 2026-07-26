@@ -16,8 +16,10 @@ import { buildKeyMomentCoachingsMessages } from "../prompts/key-moment-coachings
 import {
   filterCoachingsToAllowedMoves,
   keyMomentCoachingsOutputSchema,
-  type KeyMomentCoachingsInput,
-  type KeyMomentCoachingsOutput,
+} from "../schemas/key-moment-coachings-input";
+import type {
+  KeyMomentCoachingsInput,
+  KeyMomentCoachingsOutput,
 } from "../schemas/key-moment-coachings-input";
 
 function getGatewayOrThrow() {

@@ -8,8 +8,13 @@ import {
 } from "../lib/ai/config";
 import { generateKeyMomentCoachings } from "../lib/ai/providers/key-moment-coachings";
 import { buildKeyMomentCoachingsInput } from "../lib/ai/schemas/key-moment-coachings-input";
+import { assertKeyMomentGroundingMatchesMoves } from "../lib/key-moment-grounding-validate";
 import { api, internal } from "./_generated/api";
 import { authedAction } from "./lib/authed_functions";
+import {
+  MAX_KEY_MOMENTS,
+  MAX_KEY_MOMENT_MOVE_SAN_LENGTH,
+} from "./lib/review_validators";
 
 const evaluationValidator = v.union(
   v.object({ type: v.literal("cp"), value: v.number() }),
@@ -53,18 +58,38 @@ const generate = authedAction({
     })
   ),
   handler: async (ctx, args) => {
-    if (args.grounding.length === 0 || args.grounding.length > 20) {
-      throw new Error("Grounding must include between 1 and 20 key moments.");
+    if (
+      args.grounding.length === 0 ||
+      args.grounding.length > MAX_KEY_MOMENTS
+    ) {
+      throw new Error(
+        `Grounding must include between 1 and ${String(MAX_KEY_MOMENTS)} key moments.`
+      );
     }
     for (const row of args.grounding) {
       if (row.template.length > 500) {
         throw new Error("Grounding template is too long.");
       }
+      if (
+        row.playedSan !== undefined &&
+        row.playedSan.length > MAX_KEY_MOMENT_MOVE_SAN_LENGTH
+      ) {
+        throw new Error("playedSan is too long.");
+      }
+      if (
+        row.bestMoveSan !== undefined &&
+        row.bestMoveSan.length > MAX_KEY_MOMENT_MOVE_SAN_LENGTH
+      ) {
+        throw new Error("bestMoveSan is too long.");
+      }
+      if (row.fenBefore !== undefined && row.fenBefore.length > 120) {
+        throw new Error("fenBefore is too long.");
+      }
       if (row.engineLines.length > 3) {
         throw new Error("At most 3 engine lines per moment.");
       }
       for (const line of row.engineLines) {
-        if (line.moveSan.length > 16) {
+        if (line.moveSan.length > MAX_KEY_MOMENT_MOVE_SAN_LENGTH) {
           throw new Error("Engine line moveSan is too long.");
         }
         if (line.pvSanPreview !== undefined && line.pvSanPreview.length > 120) {
@@ -112,6 +137,11 @@ const generate = authedAction({
         );
       }
     }
+
+    const moves = await ctx.runQuery(api.games.getMoves, {
+      gameId: args.gameId,
+    });
+    assertKeyMomentGroundingMatchesMoves(args.grounding, moves);
 
     const regenerate = args.regenerate ?? false;
     const existingCoachings = review.keyMomentCoachings;

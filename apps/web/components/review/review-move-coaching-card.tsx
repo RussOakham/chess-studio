@@ -52,7 +52,11 @@ export function ReviewMoveCoachingCard({
               ))}
             </ul>
           </div>
-        ) : null}
+        ) : (
+          <p className="text-muted-foreground">
+            {reviewCopy.keyMoments.noAlternatives}
+          </p>
+        )}
       </CardContent>
     </Card>
   );
