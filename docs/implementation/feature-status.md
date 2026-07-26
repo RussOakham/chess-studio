@@ -14,12 +14,14 @@ If you want roadmaps/PRDs (not status), start from `docs/README.md` → `docs/pl
 - **Post-game review**: engine analysis + move quality + key moments + suggestions
 - **Optional AI summary**: when configured (`AI_GATEWAY_API_KEY` on Convex)
 - **MultiPV / engine lines**: top lines panel (review + optional live toggle)
+- **Key moments coaching**: visible Key Moments list on review overview; optional structured AI notes (why / alternatives / purpose) grounded in client MultiPV + claim/lock persistence
 
 ## Remaining / deferred
 
 - **Offer draw**: deferred until PvP exists (PvE doesn’t need it)
 - **`/games` pagination**: only if the list becomes large (current cap is fine for now)
 - **Best-move suggestion display**: optional future UX (beyond hint + analysis)
+- **Position-level AI explain** / live MultiPV hint rationale: follow-up to key-moment coaching
 
 ## History
 

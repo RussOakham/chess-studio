@@ -7,6 +7,7 @@ import {
 } from "@/components/ai-elements/message";
 import { EvaluationSparkline } from "@/components/chess/evaluation-sparkline";
 import { AnalysisProgressBar } from "@/components/review/review-analysis-progress";
+import { ReviewKeyMoments } from "@/components/review/review-key-moments";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Doc } from "@/convex/_generated/dataModel";
@@ -22,6 +23,7 @@ export interface ReviewOverviewProps {
   /** From Lichess name and/or PGN; empty means hide opening line. */
   openingLabel: string | null | undefined;
   isAnalyzing: boolean;
+  isAnalysisEngineReady: boolean;
   progress: { completed: number; total: number } | null;
   userAccuracy: number | null;
   counts: MoveQualityCounts;
@@ -33,6 +35,11 @@ export interface ReviewOverviewProps {
   aiSummaryError: string | null;
   aiSummaryNotice: string | null;
   onAiSummaryAction: (regenerate: boolean) => Promise<void>;
+  coachingPending: boolean;
+  coachingGatherLabel: string | null;
+  coachingError: string | null;
+  coachingNotice: string | null;
+  onCoachingAction: (regenerate: boolean) => Promise<void>;
 }
 
 export function ReviewOverview({
@@ -40,6 +47,7 @@ export function ReviewOverview({
   review,
   openingLabel,
   isAnalyzing,
+  isAnalysisEngineReady,
   progress,
   userAccuracy,
   counts,
@@ -51,6 +59,11 @@ export function ReviewOverview({
   aiSummaryError,
   aiSummaryNotice,
   onAiSummaryAction,
+  coachingPending,
+  coachingGatherLabel,
+  coachingError,
+  coachingNotice,
+  onCoachingAction,
 }: ReviewOverviewProps) {
   return (
     <div className="min-h-full bg-background p-4 md:p-6" data-game-surface="">
@@ -98,6 +111,19 @@ export function ReviewOverview({
             </div>
           </CardContent>
         </Card>
+
+        <ReviewKeyMoments
+          moves={moves}
+          review={review}
+          isAnalyzing={isAnalyzing}
+          isAnalysisEngineReady={isAnalysisEngineReady}
+          coachingPending={coachingPending}
+          coachingGatherLabel={coachingGatherLabel}
+          coachingError={coachingError}
+          coachingNotice={coachingNotice}
+          onCoachingAction={onCoachingAction}
+          onSeekMoment={onEvaluationSeek}
+        />
 
         {!isAnalyzing ? (
           <Card>

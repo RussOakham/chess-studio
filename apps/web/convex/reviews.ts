@@ -5,6 +5,8 @@ import { v } from "convex/values";
  * Auth: caller must own the game (ownedGame* wrappers). Only completed games can have reviews saved.
  */
 import {
+  AI_KEY_MOMENTS_COOLDOWN_MS,
+  AI_KEY_MOMENTS_GENERATION_LOCK_MS,
   AI_SUMMARY_COOLDOWN_MS,
   AI_SUMMARY_GENERATION_LOCK_MS,
 } from "../lib/ai/config";
@@ -12,9 +14,15 @@ import { internalMutation } from "./_generated/server";
 import { ownedGameMutation, ownedGameQuery } from "./lib/authed_functions";
 import {
   aiSummaryMetaValidator,
+  keyMomentCoachingValidator,
+  keyMomentCoachingsMetaValidator,
   MAX_AI_SUMMARY_LENGTH,
   MAX_EVALUATIONS,
   MAX_KEY_MOMENTS,
+  MAX_KEY_MOMENT_ALTERNATIVES,
+  MAX_KEY_MOMENT_MOVE_SAN_LENGTH,
+  MAX_KEY_MOMENT_PURPOSE_LENGTH,
+  MAX_KEY_MOMENT_WHY_LENGTH,
   MAX_MOVE_ANNOTATIONS,
   MAX_SUMMARY_LENGTH,
   MAX_SUGGESTIONS,
@@ -40,6 +48,10 @@ const getByGameId = ownedGameQuery({
       aiSummaryMeta: v.optional(aiSummaryMetaValidator),
       aiSummaryGenerationStartedAt: v.optional(v.number()),
       aiSummaryGenerationClaim: v.optional(v.string()),
+      keyMomentCoachings: v.optional(v.array(keyMomentCoachingValidator)),
+      keyMomentCoachingsMeta: v.optional(keyMomentCoachingsMetaValidator),
+      keyMomentCoachingsGenerationStartedAt: v.optional(v.number()),
+      keyMomentCoachingsGenerationClaim: v.optional(v.string()),
       createdAt: v.number(),
     }),
     v.null()
@@ -262,10 +274,209 @@ const patchAiSummary = internalMutation({
   },
 });
 
+/**
+ * Atomically claims the right to run key-moment coaching generation.
+ */
+const claimKeyMomentCoachingsGeneration = internalMutation({
+  args: {
+    gameId: v.id("games"),
+    callerUserId: v.string(),
+  },
+  returns: v.object({ claim: v.string() }),
+  handler: async (ctx, args) => {
+    const game = await ctx.db.get(args.gameId);
+    if (game === null) {
+      throw new Error("Game not found");
+    }
+    if (game.userId !== args.callerUserId) {
+      throw new Error("You do not have access to this game");
+    }
+
+    const existing = await ctx.db
+      .query("game_reviews")
+      .withIndex("by_gameId", (indexQuery) =>
+        indexQuery.eq("gameId", args.gameId)
+      )
+      .unique();
+
+    if (existing === null) {
+      throw new Error("No review for this game; run analysis first");
+    }
+
+    const keyMoments = existing.keyMoments ?? [];
+    if (keyMoments.length === 0) {
+      throw new Error("No key moments to coach; re-run analysis first");
+    }
+
+    const generatedAt = existing.keyMomentCoachingsMeta?.generatedAt;
+    if (generatedAt !== undefined) {
+      const elapsed = Date.now() - generatedAt;
+      if (elapsed < AI_KEY_MOMENTS_COOLDOWN_MS) {
+        throw new Error(
+          "Key-moment coaching was generated recently. Try again in a few minutes."
+        );
+      }
+    }
+
+    const startedAt = existing.keyMomentCoachingsGenerationStartedAt;
+    if (startedAt !== undefined) {
+      const lockAge = Date.now() - startedAt;
+      if (lockAge < AI_KEY_MOMENTS_GENERATION_LOCK_MS) {
+        throw new Error(
+          "Key-moment coaching is already being generated. Please wait a moment."
+        );
+      }
+    }
+
+    const claim = newAiSummaryClaimToken();
+    await ctx.db.patch(existing._id, {
+      keyMomentCoachingsGenerationStartedAt: Date.now(),
+      keyMomentCoachingsGenerationClaim: claim,
+    });
+    return { claim };
+  },
+});
+
+const releaseKeyMomentCoachingsGeneration = internalMutation({
+  args: {
+    gameId: v.id("games"),
+    callerUserId: v.string(),
+    claim: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const game = await ctx.db.get(args.gameId);
+    if (game === null) {
+      return null;
+    }
+    if (game.userId !== args.callerUserId) {
+      return null;
+    }
+    const existing = await ctx.db
+      .query("game_reviews")
+      .withIndex("by_gameId", (indexQuery) =>
+        indexQuery.eq("gameId", args.gameId)
+      )
+      .unique();
+    if (existing === null) {
+      return null;
+    }
+    if (existing.keyMomentCoachingsGenerationClaim !== args.claim) {
+      return null;
+    }
+    await ctx.db.patch(existing._id, {
+      keyMomentCoachingsGenerationStartedAt: undefined,
+      keyMomentCoachingsGenerationClaim: undefined,
+    });
+    return null;
+  },
+});
+
+const patchKeyMomentCoachings = internalMutation({
+  args: {
+    gameId: v.id("games"),
+    callerUserId: v.string(),
+    claim: v.string(),
+    keyMomentCoachings: v.array(keyMomentCoachingValidator),
+    keyMomentCoachingsMeta: keyMomentCoachingsMetaValidator,
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const game = await ctx.db.get(args.gameId);
+    if (game === null) {
+      throw new Error("Game not found");
+    }
+    if (game.userId !== args.callerUserId) {
+      throw new Error("You do not have access to this game");
+    }
+
+    const existing = await ctx.db
+      .query("game_reviews")
+      .withIndex("by_gameId", (indexQuery) =>
+        indexQuery.eq("gameId", args.gameId)
+      )
+      .unique();
+
+    if (existing === null) {
+      throw new Error("No review for this game; run analysis first");
+    }
+
+    if (existing.keyMomentCoachingsGenerationClaim !== args.claim) {
+      throw new Error(
+        "Key-moment coaching lock is no longer valid; a newer run may have started."
+      );
+    }
+
+    const keyMoments = existing.keyMoments ?? [];
+    if (args.keyMomentCoachings.length !== keyMoments.length) {
+      throw new Error(
+        `Coaching count must match key moments (${String(keyMoments.length)})`
+      );
+    }
+    if (args.keyMomentCoachings.length > MAX_KEY_MOMENTS) {
+      throw new Error(`At most ${String(MAX_KEY_MOMENTS)} coachings allowed`);
+    }
+
+    for (const coaching of args.keyMomentCoachings) {
+      const why = coaching.why.trim();
+      if (why.length === 0) {
+        throw new Error("Each coaching why is required");
+      }
+      if (why.length > MAX_KEY_MOMENT_WHY_LENGTH) {
+        throw new Error(
+          `Coaching why must be ${String(MAX_KEY_MOMENT_WHY_LENGTH)} characters or less`
+        );
+      }
+      if (coaching.alternatives.length > MAX_KEY_MOMENT_ALTERNATIVES) {
+        throw new Error(
+          `At most ${String(MAX_KEY_MOMENT_ALTERNATIVES)} alternatives per moment`
+        );
+      }
+      for (const alt of coaching.alternatives) {
+        if (alt.moveSan.trim().length === 0) {
+          throw new Error("Alternative moveSan is required");
+        }
+        if (alt.moveSan.length > MAX_KEY_MOMENT_MOVE_SAN_LENGTH) {
+          throw new Error(
+            `moveSan must be ${String(MAX_KEY_MOMENT_MOVE_SAN_LENGTH)} characters or less`
+          );
+        }
+        if (alt.purpose.trim().length === 0) {
+          throw new Error("Alternative purpose is required");
+        }
+        if (alt.purpose.length > MAX_KEY_MOMENT_PURPOSE_LENGTH) {
+          throw new Error(
+            `purpose must be ${String(MAX_KEY_MOMENT_PURPOSE_LENGTH)} characters or less`
+          );
+        }
+      }
+    }
+
+    const normalized = args.keyMomentCoachings.map((coaching) => ({
+      why: coaching.why.trim(),
+      alternatives: coaching.alternatives.map((alt) => ({
+        moveSan: alt.moveSan.trim(),
+        purpose: alt.purpose.trim(),
+      })),
+    }));
+
+    await ctx.db.patch(existing._id, {
+      keyMomentCoachings: normalized,
+      keyMomentCoachingsMeta: args.keyMomentCoachingsMeta,
+      keyMomentCoachingsGenerationStartedAt: undefined,
+      keyMomentCoachingsGenerationClaim: undefined,
+    });
+    return null;
+  },
+});
+
 export {
   claimAiSummaryGeneration,
+  claimKeyMomentCoachingsGeneration,
   getByGameId,
   patchAiSummary,
+  patchKeyMomentCoachings,
   releaseAiSummaryGeneration,
+  releaseKeyMomentCoachingsGeneration,
   save,
 };

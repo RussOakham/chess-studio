@@ -7,10 +7,19 @@ import { Button } from "@/components/ui/button";
 import { PageLoading } from "@/components/ui/page-loading";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
+import {
+  KEY_MOMENT_MULTIPV_COUNT,
+  KEY_MOMENT_MULTIPV_DEPTH,
+  isKeyMomentCoachingOnCooldown,
+} from "@/lib/ai/config";
 import { review as reviewCopy } from "@/lib/copy";
 import { useGame } from "@/lib/hooks/use-game";
 import { useGameAnalysis } from "@/lib/hooks/use-game-analysis";
 import { useStockfish } from "@/lib/hooks/use-stockfish";
+import {
+  gatherKeyMomentEngineLines,
+  resolveKeyMomentStaticGrounding,
+} from "@/lib/key-moment-grounding";
 import {
   accuracyPercent,
   moveQualityCounts,
@@ -63,9 +72,16 @@ export function ReviewPageClient({
   });
 
   const generateAiSummary = useAction(api.ai_game_summary.generate);
+  const generateKeyMomentCoachings = useAction(api.ai_key_moments.generate);
   const [aiSummaryPending, setAiSummaryPending] = useState(false);
   const [aiSummaryError, setAiSummaryError] = useState<string | null>(null);
   const [aiSummaryNotice, setAiSummaryNotice] = useState<string | null>(null);
+  const [coachingPending, setCoachingPending] = useState(false);
+  const [coachingError, setCoachingError] = useState<string | null>(null);
+  const [coachingNotice, setCoachingNotice] = useState<string | null>(null);
+  const [coachingGatherLabel, setCoachingGatherLabel] = useState<string | null>(
+    null
+  );
 
   const handleAiSummaryAction = useCallback(
     async (regenerate: boolean) => {
@@ -94,6 +110,101 @@ export function ReviewPageClient({
       }
     },
     [game, generateAiSummary]
+  );
+
+  const handleCoachingAction = useCallback(
+    async (regenerate: boolean) => {
+      if (
+        game === undefined ||
+        game === null ||
+        review === undefined ||
+        review === null
+      ) {
+        return;
+      }
+      const keyMoments = review.keyMoments ?? [];
+      if (keyMoments.length === 0) {
+        return;
+      }
+      setCoachingError(null);
+      setCoachingNotice(null);
+
+      if (
+        regenerate &&
+        isKeyMomentCoachingOnCooldown(
+          review.keyMomentCoachingsMeta?.generatedAt,
+          Date.now()
+        )
+      ) {
+        setCoachingError(reviewCopy.keyMoments.cooldownActive);
+        return;
+      }
+
+      setCoachingPending(true);
+      setCoachingGatherLabel(
+        reviewCopy.keyMoments.gathering(0, keyMoments.length)
+      );
+      try {
+        const staticRows = resolveKeyMomentStaticGrounding({
+          keyMoments,
+          moves: moves ?? [],
+          moveAnnotations: review.moveAnnotations,
+          evaluations: review.evaluations,
+        });
+        const grounded = await gatherKeyMomentEngineLines({
+          staticRows,
+          getEngineLines,
+          depth: KEY_MOMENT_MULTIPV_DEPTH,
+          multipv: KEY_MOMENT_MULTIPV_COUNT,
+          onProgress: (completed, total) => {
+            setCoachingGatherLabel(
+              reviewCopy.keyMoments.gathering(completed, total)
+            );
+          },
+        });
+        setCoachingGatherLabel(reviewCopy.keyMoments.generating);
+
+        const skippedCount = grounded.filter(
+          (row) => row.skippedAlternatives
+        ).length;
+
+        const result = await generateKeyMomentCoachings({
+          gameId: game._id,
+          regenerate,
+          grounding: grounded.map((row) => ({
+            index: row.index,
+            template: row.template,
+            classification: row.classification,
+            playedSan: row.playedSan,
+            bestMoveSan: row.bestMoveSan,
+            fenBefore: row.fenBefore,
+            evalBefore: row.evalBefore,
+            evalAfter: row.evalAfter,
+            engineLines: row.engineLines,
+          })),
+        });
+        if (result.status === "unchanged") {
+          setCoachingNotice(reviewCopy.keyMoments.alreadyCurrent);
+        } else if (skippedCount > 0) {
+          setCoachingNotice(
+            reviewCopy.keyMoments.partialAlternatives(
+              skippedCount,
+              grounded.length
+            )
+          );
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : reviewCopy.keyMoments.errorGeneric;
+        setCoachingError(message);
+      } finally {
+        setCoachingPending(false);
+        setCoachingGatherLabel(null);
+      }
+    },
+    [game, generateKeyMomentCoachings, getEngineLines, moves, review]
   );
 
   /** Caps auto backfill retries so repeated failures cannot spin forever. */
@@ -296,6 +407,7 @@ export function ReviewPageClient({
       review={review}
       openingLabel={openingLabel || undefined}
       isAnalyzing={isAnalyzing}
+      isAnalysisEngineReady={isAnalysisEngineReady}
       progress={progress}
       userAccuracy={userAccuracy}
       counts={counts}
@@ -307,6 +419,11 @@ export function ReviewPageClient({
       aiSummaryError={aiSummaryError}
       aiSummaryNotice={aiSummaryNotice}
       onAiSummaryAction={handleAiSummaryAction}
+      coachingPending={coachingPending}
+      coachingGatherLabel={coachingGatherLabel}
+      coachingError={coachingError}
+      coachingNotice={coachingNotice}
+      onCoachingAction={handleCoachingAction}
     />
   );
 }

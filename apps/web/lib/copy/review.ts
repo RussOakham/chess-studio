@@ -50,6 +50,32 @@ export const review = {
     alreadyCurrent: "You already have an AI summary.",
     errorGeneric: "Could not generate summary. Try again.",
   },
+  keyMoments: {
+    title: "Key moments",
+    description:
+      "Critical mistakes from engine analysis. Open a moment on the board to read coaching notes with the position.",
+    generate: "Generate coaching notes",
+    regenerate: "Regenerate coaching notes",
+    generating: "Generating coaching notes…",
+    gathering: (completed: number, total: number) =>
+      `Gathering engine lines… ${String(completed)}/${String(total)}`,
+    waitingEngine: "Waiting for the analysis engine before coaching…",
+    alreadyCurrent: "You already have coaching notes for these moments.",
+    cooldownActive:
+      "Coaching notes were generated recently. Try again in a few minutes.",
+    partialAlternatives: (skipped: number, total: number) =>
+      skipped === total
+        ? "Engine alternatives were unavailable for these moments; coaching covers why only."
+        : `Engine alternatives were unavailable for ${String(skipped)} of ${String(total)} moments; those notes cover why only.`,
+    noAlternatives:
+      "No engine alternatives for this moment (timeout or unavailable).",
+    errorGeneric: "Could not generate coaching notes. Try again.",
+    whyLabel: "Why",
+    alternativesLabel: "Other options",
+    reviewOnBoard: "Review on board",
+    moveHeading: (moveNumber: number) => `Move ${String(moveNumber)}`,
+    coachingTitle: "AI coaching",
+  },
   midReview: {
     sidebarTitle: "Game Review",
     backToOverview: "Back to overview",

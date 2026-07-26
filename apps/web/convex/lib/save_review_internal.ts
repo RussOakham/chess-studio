@@ -35,6 +35,11 @@ export async function saveReviewInternal(
       keyMoments: payload.keyMoments,
       suggestions: payload.suggestions,
       moveAnnotations: payload.moveAnnotations,
+      // Engine re-analysis replaces key moments — drop LLM coachings that were grounded on the old set.
+      keyMomentCoachings: undefined,
+      keyMomentCoachingsMeta: undefined,
+      keyMomentCoachingsGenerationStartedAt: undefined,
+      keyMomentCoachingsGenerationClaim: undefined,
       ...(payload.openingNameLichess !== undefined
         ? {
             openingNameLichess:
