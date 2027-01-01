@@ -1,112 +1,75 @@
 # Chess Studio
 
-Chess Studio is an **AI-empowered analysis** app: play vs engine, then review games with **engine-backed evaluation**, **best-move annotations**, optional **LLM-written summaries** (grounded in engine output), and a roadmap toward **multi-line engine analysis** (MultiPV) and richer position insight. Built with Next.js 16, React 19, Convex, and client-side Stockfish.
+Play chess against Stockfish, then find out where the game turned. The engine finds the key moments, and an LLM explains them in plain English.
 
-## Status
+**[Try it live](https://chess-studio-steel.vercel.app/)** (needs a free account, by email or GitHub)
 
-🚧 **In active development** — core PvE play, review pipeline, and optional AI summaries are in place; see `docs/planning/` for roadmap detail.
+## The idea: the engine decides, the LLM explains
+
+Language models write well about chess and play it badly. Left alone, they praise blunders and invent refutations. So Chess Studio splits the job:
+
+1. **Stockfish** runs in your browser and owns every evaluation, best move and move classification.
+2. **The LLM** gets the game and that output, and is told to use nothing else. It explains why a move mattered, what the alternatives were and what the better move was for. It doesn't pick the moves.
 
 ## Features
 
-- 🎮 Play chess against the engine (Stockfish in the browser)
-- 📊 Live evaluation, hints from engine best moves, post-game analysis (classifications, key moments)
-- 🧠 Optional **AI game summary** (Vercel AI Gateway + AI SDK) when `AI_GATEWAY_API_KEY` is configured
-- 📜 Game history and replay on the review surface
-- 🎨 UI built with Tailwind CSS 4 and ShadCN-style components
+- **Play the engine** at eight levels, from beginner to maximum, with a live evaluation bar and hints.
+- **Review each game** with move classifications, key moments, and the engine's top lines side by side (MultiPV).
+- **Get coaching notes** on the key moments, plus a written summary of the game.
+- **See the opening** you played, named from the Lichess opening explorer.
+- **Keep your history**, replay any game move by move, and copy it as PGN.
 
-**Roadmap (not all shipped):** MultiPV “top lines” on review ([`docs/planning/PRD/engine-lines-multipv-prd.md`](docs/planning/PRD/engine-lines-multipv-prd.md)), deeper AI-assisted commentary — see [`docs/planning/mvp-features.md`](docs/planning/mvp-features.md).
+[Feature status](docs/implementation/feature-status.md) lists what has shipped and what hasn't.
 
-## Tech Stack
+## Built with
 
-- **Frontend**: Next.js 16 (App Router), React 19, Tailwind CSS 4, Radix/ShadCN-style UI
-- **Data & real time**: Convex (queries/mutations/subscriptions) for games, moves, and reviews
-- **Auth**: Better Auth with Convex (sessions and user records in Convex)
-- **Chess engine**: Stockfish (client-side worker / WASM) for evals, hints, and analysis
-- **AI summaries**: Vercel AI Gateway + AI SDK (`generateText`) in Convex actions (`ai_game_summary`) — not tRPC or a separate REST game API
-- **Type safety**: Convex-generated types and strict TypeScript
-- **Monorepo**: Turborepo with pnpm workspaces
-
-## Project Structure
-
-This is a monorepo managed with Turborepo and pnpm.
+| Part     | Choice                                                            |
+| -------- | ----------------------------------------------------------------- |
+| App      | Next.js 16 (App Router), React 19, Tailwind CSS 4                 |
+| Data     | Convex, with real-time subscriptions for games, moves and reviews |
+| Accounts | Better Auth, with sessions stored in Convex                       |
+| Engine   | Stockfish 18, as WebAssembly in a web worker                      |
+| AI       | Vercel AI SDK and AI Gateway, called from Convex actions          |
+| Monorepo | Turborepo, pnpm, strict TypeScript, Vitest                        |
 
 ```text
-chess-studio/
-├── apps/
-│   └── web/              # Next.js app; Convex lives under apps/web/convex/
-├── packages/
-│   ├── types/            # Shared TypeScript types
-│   ├── chess/            # Chess logic and utilities
-│   └── config/           # Shared TypeScript configs
-└── docs/                 # Documentation
+apps/web/           Next.js app, with the Convex backend in apps/web/convex/
+packages/chess/     Chess logic and utilities
+packages/types/     Shared TypeScript types
+packages/config/    Shared TypeScript config
+docs/               Architecture, plans and feature status
 ```
 
-## Getting Started
+## Running it locally
 
-### Prerequisites
+You need Node.js 24.12.0 (`nvm use` picks it up), pnpm 10.27 or later, and a free [Convex](https://www.convex.dev/) account.
 
-- **Node.js**: 24.12.0 (LTS) - Use `nvm` to manage versions
-- **pnpm**: 10.27.0 or higher
+```bash
+git clone https://github.com/RussOakham/chess-studio.git
+cd chess-studio
+nvm install
+pnpm install
+cp .env.example .env
+cp apps/web/.env.example apps/web/.env
+```
 
-### Installation
+Then start Convex and Next.js in two terminals:
 
-1. **Clone the repository**
+```bash
+pnpm --filter @repo/web convex:dev
+pnpm --filter @repo/web exec next dev
+```
 
-   ```bash
-   git clone <repository-url>
-   cd chess-studio
-   ```
+The app runs at `http://localhost:3000`. (`pnpm dev` does the same through my own Doppler project, so it won't work without access to that.) The AI features are optional, and need `AI_GATEWAY_API_KEY` set on your Convex deployment. The comments in `apps/web/.env.example` explain each variable.
 
-2. **Install Node.js version**
+Before you open a pull request, run `pnpm prep` to format, lint, type-check and test. [CONTRIBUTING.md](CONTRIBUTING.md) has the rest.
 
-   ```bash
-   nvm install
-   nvm use
-   ```
+## Docs
 
-3. **Install dependencies**
+- [Architecture](docs/planning/architecture.md)
+- [Stack and data](docs/planning/stack-and-data.md)
+- [Roadmap](docs/planning/mvp-features.md)
 
-   ```bash
-   pnpm install
-   ```
+## Licence
 
-4. **Set up environment variables**
-
-   ```bash
-   cp .env.example .env
-   cp apps/web/.env.example apps/web/.env
-   ```
-
-   Fill in the required values in each `.env` file.
-
-5. **Start development server**
-
-   ```bash
-   pnpm dev
-   ```
-
-   The Next.js app will be available at `http://localhost:3000`
-
-### Available Scripts
-
-- `pnpm dev` - Start all development servers
-- `pnpm build` - Build all packages and apps
-- `pnpm lint` - Lint all packages (oxlint with type-aware linting + ESLint for JSON/YAML)
-- `pnpm type-check` - Type check all packages
-- `pnpm format` - Format all files with oxfmt
-- `pnpm clean` - Clean all build artifacts
-
-## Development
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for detailed development guidelines.
-
-## Documentation
-
-- **Planning Documents**: See `docs/planning/` for detailed planning documents
-- **Architecture**: See `docs/planning/architecture.md`
-- **Tech Stack**: See `docs/planning/tech-stack.md`
-- **MVP Features**: See `docs/planning/mvp-features.md`
-
-## License
-
-[To be determined]
+[GPL-3.0](LICENSE). Chess Studio ships [Stockfish.js](https://github.com/nmrugg/stockfish.js), which is GPL-3.0, so the app uses the same licence.

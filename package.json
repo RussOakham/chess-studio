@@ -2,6 +2,7 @@
   "name": "chess-studio",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "scripts": {
     "dev": "turbo run dev",
     "dev:all": "concurrently --names \"next,convex\" \"pnpm run dev\" \"pnpm --filter @repo/web run convex:dev\"",
